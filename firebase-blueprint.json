@@ -1,0 +1,139 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Non-PII public profile and milestone summary for a Hafizni learner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in profile and progress cards.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL from Google Auth.",
+          "maxLength": 512
+        },
+        "learningPath": {
+          "type": "string",
+          "enum": ["hifz", "beginner", "meaning"],
+          "description": "Active Quran learning path."
+        },
+        "trophiesEarnedCount": {
+          "type": "number",
+          "description": "Number of unlocked milestones."
+        },
+        "khatmPagesCompleted": {
+          "type": "number",
+          "description": "Completed Madani pages toward 604-page Khatm."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "learningPath",
+        "trophiesEarnedCount",
+        "khatmPagesCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateState": {
+      "title": "UserPrivateState",
+      "description": "Private owner-only persisted preferences, PII email, bookmarks, Hifz progress, and Khatm plan.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address.",
+          "maxLength": 254
+        },
+        "settings": {
+          "type": "object",
+          "description": "UI language, dark mode, translation, and typography preferences."
+        },
+        "learningPath": {
+          "type": "string",
+          "enum": ["hifz", "beginner", "meaning"],
+          "description": "Selected learning path."
+        },
+        "khatmPlan": {
+          "type": "object",
+          "description": "Adaptive 604-page Khatm planner state."
+        },
+        "lastRead": {
+          "type": "object",
+          "description": "Last-read Surah, Ayah, and page position."
+        },
+        "ayahProgress": {
+          "type": "object",
+          "description": "Map of Surah:Ayah keys to spaced-repetition progress records."
+        },
+        "bookmarks": {
+          "type": "array",
+          "description": "Bounded list of saved verse bookmarks."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "settings",
+        "learningPath",
+        "khatmPlan",
+        "ayahProgress",
+        "bookmarks",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserPublicProfile"
+      },
+      "description": "Public profile milestone snapshot (docId: public) owned by userId."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivateState"
+      },
+      "description": "Strictly owner-only private user preferences, PII email, Hifz progress, Khatm plan, and bookmarks (docId: state)."
+    }
+  }
+}

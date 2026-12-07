@@ -1,0 +1,261 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.uid == userId;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'displayName',
+          'learningPath',
+          'trophiesEarnedCount',
+          'khatmPagesCompleted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'displayName',
+          'photoURL',
+          'learningPath',
+          'trophiesEarnedCount',
+          'khatmPagesCompleted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.ownerId == request.auth.uid &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 120 &&
+        (!data.keys().hasAny(['photoURL']) ||
+          (data.photoURL is string && data.photoURL.size() <= 512)) &&
+        data.learningPath in ['hifz', 'beginner', 'meaning'] &&
+        data.trophiesEarnedCount is int &&
+        data.trophiesEarnedCount >= 0 &&
+        data.trophiesEarnedCount <= 50 &&
+        data.khatmPagesCompleted is int &&
+        data.khatmPagesCompleted >= 0 &&
+        data.khatmPagesCompleted <= 604 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSettings(s) {
+      return s is map &&
+        s.keys().hasAll([
+          'uiLanguage',
+          'darkMode',
+          'translationCode',
+          'showTransliteration',
+          'audioOnlyCues',
+          'arabicFontSize'
+        ]) &&
+        s.keys().hasOnly([
+          'uiLanguage',
+          'darkMode',
+          'translationCode',
+          'showTransliteration',
+          'audioOnlyCues',
+          'arabicFontSize'
+        ]) &&
+        s.uiLanguage in ['en', 'ar'] &&
+        s.darkMode is bool &&
+        s.translationCode in ['en', 'ar', 'fr', 'ur', 'id', 'tr', 'es'] &&
+        s.showTransliteration is bool &&
+        s.audioOnlyCues is bool &&
+        s.arabicFontSize is int &&
+        s.arabicFontSize >= 18 &&
+        s.arabicFontSize <= 56;
+    }
+
+    function isValidKhatmPlan(k) {
+      return k is map &&
+        k.keys().hasAll([
+          'targetDays',
+          'pagesCompleted',
+          'daysElapsed',
+          'missedDays',
+          'groupName',
+          'groupPagesTotal'
+        ]) &&
+        k.keys().hasOnly([
+          'targetDays',
+          'pagesCompleted',
+          'daysElapsed',
+          'missedDays',
+          'groupName',
+          'groupPagesTotal'
+        ]) &&
+        k.targetDays is int &&
+        k.targetDays >= 1 &&
+        k.targetDays <= 3650 &&
+        k.pagesCompleted is int &&
+        k.pagesCompleted >= 0 &&
+        k.pagesCompleted <= 604 &&
+        k.daysElapsed is int &&
+        k.daysElapsed >= 0 &&
+        k.daysElapsed <= 5000 &&
+        k.missedDays is int &&
+        k.missedDays >= 0 &&
+        k.missedDays <= 5000 &&
+        k.groupName is string &&
+        k.groupName.size() <= 120 &&
+        k.groupPagesTotal is int &&
+        k.groupPagesTotal >= 0 &&
+        k.groupPagesTotal <= 100000;
+    }
+
+    function isValidLastRead(lr) {
+      return lr == null || (
+        lr is map &&
+        lr.keys().hasAll(['surahNumber', 'ayahNumber', 'page', 'updatedAt']) &&
+        lr.keys().hasOnly(['surahNumber', 'ayahNumber', 'page', 'updatedAt']) &&
+        lr.surahNumber is int &&
+        lr.surahNumber >= 1 &&
+        lr.surahNumber <= 114 &&
+        lr.ayahNumber is int &&
+        lr.ayahNumber >= 1 &&
+        lr.ayahNumber <= 286 &&
+        lr.page is int &&
+        lr.page >= 1 &&
+        lr.page <= 604 &&
+        lr.updatedAt is int
+      );
+    }
+
+    function isValidPrivateState(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'email',
+          'settings',
+          'learningPath',
+          'khatmPlan',
+          'ayahProgress',
+          'bookmarks',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'email',
+          'settings',
+          'learningPath',
+          'khatmPlan',
+          'lastRead',
+          'ayahProgress',
+          'bookmarks',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.ownerId == request.auth.uid &&
+        data.email is string &&
+        data.email.size() <= 254 &&
+        isValidSettings(data.settings) &&
+        data.learningPath in ['hifz', 'beginner', 'meaning'] &&
+        isValidKhatmPlan(data.khatmPlan) &&
+        (!data.keys().hasAny(['lastRead']) || isValidLastRead(data.lastRead)) &&
+        data.ayahProgress is map &&
+        data.ayahProgress.size() <= 1000 &&
+        data.bookmarks is list &&
+        data.bookmarks.size() <= 200 &&
+        (data.bookmarks.size() == 0 || data.bookmarks[0] is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /profile/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && docId == 'public' && isSignedIn();
+        allow list: if false;
+        allow create: if isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'public' &&
+          isVerifiedOwner(userId) &&
+          isValidPublicProfile(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'public' &&
+          isVerifiedOwner(userId) &&
+          isValidPublicProfile(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'photoURL',
+            'learningPath',
+            'trophiesEarnedCount',
+            'khatmPagesCompleted',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(docId) && docId == 'public' && isVerifiedOwner(userId);
+      }
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && docId == 'state' && isVerifiedOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'state' &&
+          isVerifiedOwner(userId) &&
+          isValidPrivateState(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'state' &&
+          isVerifiedOwner(userId) &&
+          isValidPrivateState(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'email',
+            'settings',
+            'learningPath',
+            'khatmPlan',
+            'lastRead',
+            'ayahProgress',
+            'bookmarks',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(docId) && docId == 'state' && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

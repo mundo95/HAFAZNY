@@ -1,0 +1,6 @@
+{
+  "name": "حفظني",
+  "description": "Quran study & call-and-response memorization companion featuring renowned Sheikhs, multilingual translations, verse bookmarking, offline audio caching, iOS/Android PWA install, and CarPlay/Android Auto Drive Mode.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
